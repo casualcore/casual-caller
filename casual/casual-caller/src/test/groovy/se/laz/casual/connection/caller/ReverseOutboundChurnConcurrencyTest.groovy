@@ -206,7 +206,8 @@ class ReverseOutboundChurnConcurrencyTest extends Specification
 
         def store = new ConnectionFactoryEntryStore(
                 finder,
-                Mock(TopologyChangedHandler)
+                Mock(TopologyChangedHandler),
+                new ConnectionObserverHandler(new TransactionLess())
         )
         store.initialize()
         store

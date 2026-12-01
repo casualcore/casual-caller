@@ -25,14 +25,15 @@ class ConnectionFactoryProviderTest extends Specification
       ConnectionFactoryFinder connectionFactoryFinder = Mock(ConnectionFactoryFinder) {
          findConnectionFactory(_) >> [entry]
       }
+      ConnectionObserverHandler observerHandler = Mock(ConnectionObserverHandler)
       ConnectionFactoryEntryStore instance = new ConnectionFactoryEntryStore(
-              connectionFactoryFinder, Mock(TopologyChangedHandler))
-      instance.setConnectionObserverHandler(Mock(ConnectionObserverHandler))
+              connectionFactoryFinder, Mock(TopologyChangedHandler), observerHandler)
       // @PostConstruct
-      instance.initialize()
       when:
+      instance.initialize()
       List<ConnectionFactoryEntry> result = instance.get()
       then:
+      1 * observerHandler.addObserver(entry, instance)
       result.size() == 1
    }
 
@@ -59,8 +60,8 @@ class ConnectionFactoryProviderTest extends Specification
       ConnectionFactoryFinder connectionFactoryFinder = Mock(ConnectionFactoryFinder) {
          findConnectionFactory(_) >> [normalEntry, reverseBase]
       }
-      ConnectionFactoryEntryStore instance = new ConnectionFactoryEntryStore(connectionFactoryFinder, Mock(TopologyChangedHandler))
-      instance.setConnectionObserverHandler(Mock(ConnectionObserverHandler))
+      ConnectionFactoryEntryStore instance = new ConnectionFactoryEntryStore(
+              connectionFactoryFinder, Mock(TopologyChangedHandler), Mock(ConnectionObserverHandler))
       when: 'domain A is available'
       instance.initialize()
       then:
@@ -110,8 +111,7 @@ class ConnectionFactoryProviderTest extends Specification
          findConnectionFactory(_) >> [normalEntry, reverseBase]
       }
       ConnectionFactoryEntryStore store = new ConnectionFactoryEntryStore(
-              finder, Mock(TopologyChangedHandler))
-      store.setConnectionObserverHandler(Mock(ConnectionObserverHandler))
+              finder, Mock(TopologyChangedHandler), Mock(ConnectionObserverHandler))
 
       when:
       store.initialize()

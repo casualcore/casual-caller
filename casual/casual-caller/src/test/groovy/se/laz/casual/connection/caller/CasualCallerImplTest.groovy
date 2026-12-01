@@ -190,7 +190,7 @@ class CasualCallerImplTest extends Specification
             findConnectionFactory(_) >> [reverseBase]
         }
         ConnectionFactoryEntryStore provider = new ConnectionFactoryEntryStore(
-                finder, Mock(TopologyChangedHandler))
+                finder, Mock(TopologyChangedHandler), new ConnectionObserverHandler(transactionLess))
         provider.initialize()
         assert provider.get().isEmpty()
 
