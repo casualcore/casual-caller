@@ -32,23 +32,28 @@ public class ConnectionFactoryEntryStore implements ConnectionObserver
     // we keep the reverse bases separate, these are never used as is but via a domain that has connected ( virtual pools)
     private List<ConnectionFactoryEntry> reverseBases = Collections.emptyList();
     private final Object lock = new Object();
-    private ConnectionObserverHandler connectionObserverHandler = ConnectionObserverHandler.of();
+    private final ConnectionObserverHandler connectionObserverHandler;
     // reverse pools
     // virtual connection factory entry with real entries mapped by domain id
     private final Map<ConnectionFactoryEntry, Map<DomainId, ConnectionFactoryEntry>> reverseEntries = new ConcurrentHashMap<>();
 
     public ConnectionFactoryEntryStore()
     {
-        // public NOP-constructor needed for wls-only
+        // public NOP-constructor required by CDI for normal-scoped bean proxies
+        // https://jakarta.ee/specifications/enterprise-beans/4.0/jakarta-enterprise-beans-spec-core-4.0.html#session-bean-class
         connectionFactoryFinder = null;
         topologyChangedHandler = null;
+        connectionObserverHandler = null;
     }
 
     @Inject
-    public ConnectionFactoryEntryStore(ConnectionFactoryFinder connectionFactoryFinder, TopologyChangedHandler topologyChangedHandler)
+    public ConnectionFactoryEntryStore(ConnectionFactoryFinder connectionFactoryFinder,
+                                       TopologyChangedHandler topologyChangedHandler,
+                                       ConnectionObserverHandler connectionObserverHandler)
     {
         this.connectionFactoryFinder = connectionFactoryFinder;
         this.topologyChangedHandler = topologyChangedHandler;
+        this.connectionObserverHandler = connectionObserverHandler;
     }
 
     /**
@@ -164,7 +169,7 @@ public class ConnectionFactoryEntryStore implements ConnectionObserver
 
     public void addConnectionObserver(ConnectionFactoryEntry connectionFactoryEntry)
     {
-        getConnectionObserverHandler().addObserver(connectionFactoryEntry, this);
+        connectionObserverHandler.addObserver(connectionFactoryEntry, this);
     }
 
     @Override
@@ -191,17 +196,6 @@ public class ConnectionFactoryEntryStore implements ConnectionObserver
                 }
             });
         }
-    }
-
-    void setConnectionObserverHandler(ConnectionObserverHandler connectionObserverHandler)
-    {
-        Objects.requireNonNull(connectionObserverHandler, "connectionObserverHandler can not be null");
-        this.connectionObserverHandler = connectionObserverHandler;
-    }
-
-    private ConnectionObserverHandler getConnectionObserverHandler()
-    {
-        return connectionObserverHandler;
     }
 
     private String getJndiRoot()

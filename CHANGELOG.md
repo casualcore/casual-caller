@@ -1,6 +1,31 @@
 # Changelog
 This is the changelog for *casual caller* and all changes are listed in this document.
 
+## [3.5.1] - 2026-12-02
+
+### fix: addObserver call should be transactionless ([#62](https://github.com/casualcore/casual-caller/issues/62))
+Ensure connection observer registration never enlists XA resources into
+an active caller transaction.
+
+`ConnectionFactoryEntryStore` is an `@ApplicationScoped` bean whose
+`@PostConstruct initialize()` runs lazily on first use in both Weld
+(WildFly) and ArC (Quarkus).
+
+If the first transactional call arrives before the validation timer
+fires, `initialize()` executes inside the caller's active JTA
+transaction and calls `ConnectionObserverHandler.addObserver()` for
+every configured normal pool and connected reverse-inbound instance.
+
+Previously, `ConnectionObserverHandler` called
+`getConnectionFactory().getConnection()` directly without suspending
+the transaction, enlisting every discovered resource manager into the
+caller's transaction.
+
+When two or more distinct resource managers existed, any resource
+manager that did not receive a subsequent `tpcall` had no subordinate
+transaction and returned `XAER_INVAL` on `prepare()`, aborting the
+transaction (`XA_RBROLLBACK`).
+
 ## [3.5.0] - 2026-11-18
 
 ### feat: jdk21 ([#61](https://github.com/casualcore/casual-caller/issues/61))

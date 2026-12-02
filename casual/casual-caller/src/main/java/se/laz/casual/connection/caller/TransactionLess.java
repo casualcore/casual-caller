@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022 - 2023, The casual project. All rights reserved.
+ * Copyright (c) 2022 - 2026, The casual project. All rights reserved.
  *
  * This software is licensed under the MIT license, https://opensource.org/licenses/MIT
  */
@@ -11,6 +11,7 @@ import se.laz.casual.api.buffer.ServiceReturn;
 import se.laz.casual.api.discovery.DiscoveryReturn;
 import se.laz.casual.api.service.ServiceDetails;
 import se.laz.casual.jca.CasualConnection;
+import se.laz.casual.jca.ConnectionObserver;
 import se.laz.casual.api.conversation.TpConnectReturn;
 
 import jakarta.resource.ResourceException;
@@ -81,5 +82,14 @@ public class TransactionLess
     public TpConnectReturn tpconnect(Supplier<TpConnectReturn> supplier)
     {
       return supplier.get();
+    }
+
+    @Transactional(Transactional.TxType.NOT_SUPPORTED)
+    public void addConnectionObserver(ConnectionFactoryEntry connectionFactoryEntry, ConnectionObserver connectionObserver) throws ResourceException
+    {
+        try (CasualConnection casualConnection = connectionFactoryEntry.getConnectionFactory().getConnection())
+        {
+            casualConnection.addConnectionObserver(connectionObserver);
+        }
     }
 }
