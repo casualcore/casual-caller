@@ -1,6 +1,11 @@
 # Changelog
 This is the changelog for *casual caller* and all changes are listed in this document.
 
+## [3.5.2] - 2026-12-15
+
+### feat: use casual-java 3.8.7 ([#63](https://github.com/casualcore/casual-caller/issues/63))
+Version bump of casual-java to 3.8.7
+
 ## [3.5.1] - 2026-12-02
 
 ### fix: addObserver call should be transactionless ([#62](https://github.com/casualcore/casual-caller/issues/62))
