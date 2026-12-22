@@ -13,6 +13,7 @@ import se.laz.casual.api.buffer.CasualBuffer
 import se.laz.casual.api.buffer.ServiceReturn
 import se.laz.casual.api.buffer.type.JsonBuffer
 import se.laz.casual.api.conversation.TpConnectReturn
+import se.laz.casual.api.discovery.DiscoveryReturn
 import se.laz.casual.api.flags.AtmiFlags
 import se.laz.casual.api.flags.ErrorState
 import se.laz.casual.api.flags.Flag
@@ -20,8 +21,10 @@ import se.laz.casual.api.flags.ServiceReturnState
 import se.laz.casual.api.queue.DequeueReturn
 import se.laz.casual.api.queue.EnqueueReturn
 import se.laz.casual.api.queue.MessageSelector
+import se.laz.casual.api.queue.QueueDetails
 import se.laz.casual.api.queue.QueueInfo
 import se.laz.casual.api.queue.QueueMessage
+import se.laz.casual.api.service.ServiceDetails
 import se.laz.casual.connection.caller.config.ConfigurationService
 import se.laz.casual.connection.caller.conversation.ConversationImpl
 import se.laz.casual.connection.caller.services.ServiceRoutes
@@ -29,6 +32,8 @@ import se.laz.casual.http.HttpClient
 import se.laz.casual.jca.CasualConnection
 import se.laz.casual.jca.CasualConnectionFactory
 import se.laz.casual.jca.RuntimeInformation
+import se.laz.casual.network.ProtocolVersion
+import se.laz.casual.network.messages.domain.TransactionType
 import spock.lang.Specification
 
 import java.util.concurrent.CompletableFuture
@@ -595,6 +600,46 @@ class CasualCallerImplTest extends Specification
        ServiceReturn<CasualBuffer> response = caller.tpcall(serviceName, buffer, Flag.of(AtmiFlags.NOFLAG))
        then:
        response.getReplyBuffer() == replyBuffer
+    }
+
+    def 'discover has all parameters'()
+    {
+        when:
+        instance.discover(corrid, services, queues)
+
+        then:
+        thrown(NullPointerException)
+
+        where:
+        corrid || services || queues
+        null || null || null
+        UUID.randomUUID() || null || null
+        UUID.randomUUID() || List.of("test") || null
+    }
+
+    def 'discover'()
+    {
+        def corrid = UUID.randomUUID()
+        def services = List.of("testService")
+        def queues = List.of("testQueue")
+        DiscoveryReturn discoveryReturn = DiscoveryReturn.createBuilder()
+                .addServiceDetails(ServiceDetails.createBuilder().withName("testService")
+                        .withCategory('C').withTransactionType(TransactionType.ATOMIC).build())
+                .addQueueDetails(QueueDetails.createBuilder().withName("testQueue")
+                        .withProtocolVersion(ProtocolVersion.VERSION_1_5).build())
+                .build()
+
+        def lookup = Mock(ConnectionFactoryLookup){
+            discover(corrid, services, queues) >> discoveryReturn
+        }
+        def caller = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, httpClient,
+                ServiceRoutes.of(ConfigurationService.getInstance().getConfiguration()), tpCallerFailover)
+        when:
+        def discover = caller.discover(corrid, services, queues)
+
+        then:
+        discover.serviceDetails.size() == 1
+        discover.queueDetails.size() == 1
     }
 
     ServiceReturn<CasualBuffer> createServiceReturn(CasualBuffer casualBuffer)

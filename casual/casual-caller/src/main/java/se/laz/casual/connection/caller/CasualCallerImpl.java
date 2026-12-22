@@ -16,6 +16,7 @@ import se.laz.casual.api.buffer.CasualBuffer;
 import se.laz.casual.api.buffer.ServiceReturn;
 import se.laz.casual.api.buffer.type.ServiceBuffer;
 import se.laz.casual.api.conversation.TpConnectReturn;
+import se.laz.casual.api.discovery.DiscoveryReturn;
 import se.laz.casual.api.flags.AtmiFlags;
 import se.laz.casual.api.flags.ErrorState;
 import se.laz.casual.api.flags.Flag;
@@ -32,6 +33,7 @@ import se.laz.casual.jca.CasualConnection;
 import se.laz.casual.jca.RuntimeInformation;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -199,9 +201,23 @@ public class CasualCallerImpl implements CasualCaller
         return flags.isSet(AtmiFlags.TPNOTRAN) ? transactionLess.tpconnect(() -> tpCaller.tpconnect(serviceName, data, flags, lookup)) : tpCaller.tpconnect(serviceName, data, flags, lookup);
     }
 
+    /**
+     * Perform discovery on specified service names and queue names.
+     * @param corrid correlation id
+     * @param serviceNames list of service names
+     * @param queueNames list of queue names
+     * @return DiscoveryReturn containing all connection with specified services and queues
+     */
+    @Override
+    public DiscoveryReturn discover(UUID corrid, List<String> serviceNames, List<String> queueNames) {
+        Objects.requireNonNull(corrid, "corrid must be set");
+        Objects.requireNonNull(serviceNames, "serviceNames cannot be null");
+        Objects.requireNonNull(queueNames, "queueNames cannot be null");
+        return lookup.discover(corrid, serviceNames, queueNames);
+    }
+
     private static ServiceReturn<CasualBuffer> tpenoentReply()
     {
         return new ServiceReturn<>(ServiceBuffer.empty(), ServiceReturnState.TPFAIL, ErrorState.TPENOENT, 0L);
     }
-
 }

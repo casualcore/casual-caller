@@ -7,12 +7,16 @@
 package se.laz.casual.connection.caller;
 
 import jakarta.inject.Inject;
+import se.laz.casual.api.discovery.DiscoveryReturn;
 import se.laz.casual.api.queue.QueueInfo;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 public class ConnectionFactoryLookupService implements ConnectionFactoryLookup
 {
@@ -77,6 +81,35 @@ public class ConnectionFactoryLookupService implements ConnectionFactoryLookup
         return latestEntries.hasPrioritizedEntries()
                 ? latestEntries.randomizeWithPriority()
                 : Collections.emptyList();
+    }
+
+    /**
+     * Do discovery on specified services and queues on all connections. Discovery will be
+     * performed regardless of servce/queue already exists in local cache.
+     * Updates local cache with the discovery information.
+     * @param corrid correlation id
+     * @param serviceNames list of service names
+     * @param queueNames list of queue names
+     * @return Service and Queue details
+     */
+    @Override
+    public DiscoveryReturn discover(UUID corrid, List<String> serviceNames, List<String> queueNames)
+    {
+        DiscoveryReturn.Builder builder = DiscoveryReturn.createBuilder();
+        connectionFactoryProvider.get().forEach(connectionFactoryEntry ->
+        {
+            Map<CacheType, List<String>> items = new HashMap<>();
+            items.put(CacheType.SERVICE, serviceNames);
+            items.put(CacheType.QUEUE, queueNames);
+            Optional<DiscoveryReturn> discover = transactionLess.discover(corrid, connectionFactoryEntry, items);
+            if (discover.isPresent())
+            {
+                discover.get().getServiceDetails().forEach(builder::addServiceDetails);
+                discover.get().getQueueDetails().forEach(builder::addQueueDetails);
+                cache.repopulate(discover.get(), connectionFactoryEntry);
+            }
+        });
+        return builder.build();
     }
 
     @Override
