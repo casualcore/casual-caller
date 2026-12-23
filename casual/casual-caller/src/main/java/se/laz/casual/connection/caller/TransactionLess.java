@@ -61,11 +61,17 @@ public class TransactionLess
     @Transactional(Transactional.TxType.NOT_SUPPORTED)
     public Optional<DiscoveryReturn> discover(ConnectionFactoryEntry connectionFactoryEntry, Map<CacheType, List<String>> cachedItems)
     {
+        return discover(UUID.randomUUID(), connectionFactoryEntry, cachedItems);
+    }
+
+    @Transactional(Transactional.TxType.NOT_SUPPORTED)
+    public Optional<DiscoveryReturn> discover(UUID corrid, ConnectionFactoryEntry connectionFactoryEntry, Map<CacheType, List<String>> cachedItems)
+    {
        try(CasualConnection connection = connectionFactoryEntry.getConnectionFactory().getConnection())
        {
           LOG.finest(() -> "domain discovery for all known services/queues will be issued for " + connectionFactoryEntry );
           LOG.finest(() -> "all known services/queues being, services: " + cachedItems.get(CacheType.SERVICE) + " queues: " + cachedItems.get(CacheType.QUEUE));
-          return Optional.of(connection.discover(UUID.randomUUID(),
+          return Optional.of(connection.discover(corrid,
                   cachedItems.get(CacheType.SERVICE),
                   cachedItems.get(CacheType.QUEUE)));
        }

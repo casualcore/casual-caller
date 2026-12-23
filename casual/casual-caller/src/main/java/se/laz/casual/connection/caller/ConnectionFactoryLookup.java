@@ -6,10 +6,12 @@
 
 package se.laz.casual.connection.caller;
 
+import se.laz.casual.api.discovery.DiscoveryReturn;
 import se.laz.casual.api.queue.QueueInfo;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Lookup CacheEntries that can serve the QueueInfo/ServiceInfo request

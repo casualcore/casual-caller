@@ -13,15 +13,12 @@ import se.laz.casual.api.buffer.CasualBuffer
 import se.laz.casual.api.buffer.ServiceReturn
 import se.laz.casual.api.buffer.type.JsonBuffer
 import se.laz.casual.api.conversation.TpConnectReturn
+import se.laz.casual.api.discovery.DiscoveryReturn
 import se.laz.casual.api.flags.AtmiFlags
 import se.laz.casual.api.flags.ErrorState
 import se.laz.casual.api.flags.Flag
 import se.laz.casual.api.flags.ServiceReturnState
-import se.laz.casual.api.queue.DequeueReturn
-import se.laz.casual.api.queue.EnqueueReturn
-import se.laz.casual.api.queue.MessageSelector
-import se.laz.casual.api.queue.QueueInfo
-import se.laz.casual.api.queue.QueueMessage
+import se.laz.casual.api.queue.*
 import se.laz.casual.connection.caller.config.ConfigurationService
 import se.laz.casual.connection.caller.conversation.ConversationImpl
 import se.laz.casual.connection.caller.services.ServiceRoutes
@@ -43,6 +40,7 @@ class CasualCallerImplTest extends Specification
     TransactionLess transactionLess
     HttpClient httpClient
     TpCallerFailover tpCallerFailover
+    DiscoveryCaller discoveryCaller
     FailoverAlgorithm failoverAlgorithm
 
     def setup()
@@ -52,6 +50,7 @@ class CasualCallerImplTest extends Specification
         failoverAlgorithm = new FailoverAlgorithm()
         failoverAlgorithm.setTransactionManager(transactionManager)
         tpCallerFailover = new TpCallerFailover(failoverAlgorithm)
+        discoveryCaller = Mock(DiscoveryCaller)
         fallBackConnectionFactory = Mock(CasualConnectionFactory)
         def fallbackConnection = Mock(CasualConnection)
         fallbackConnection.tpcall('does not exist', _, _) >> {
@@ -77,7 +76,7 @@ class CasualCallerImplTest extends Specification
         }
         transactionLess = new TransactionLess()
         httpClient = HttpClient.of()
-        instance = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, httpClient, ServiceRoutes.of(ConfigurationService.getInstance().getConfiguration()), tpCallerFailover)
+        instance = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, httpClient, ServiceRoutes.of(ConfigurationService.getInstance().getConfiguration()), tpCallerFailover, discoveryCaller)
         0 * httpClient.request(_,_)
     }
 
@@ -170,7 +169,7 @@ class CasualCallerImplTest extends Specification
         ConnectionFactoryEntryStore provider = Mock(ConnectionFactoryEntryStore)
         provider.get() >> []
         when:
-        new CasualCallerImpl(lookup, provider, new TransactionLess(), httpClient, Mock(ServiceRoutes), tpCallerFailover)
+        new CasualCallerImpl(lookup, provider, new TransactionLess(), httpClient, Mock(ServiceRoutes), tpCallerFailover, discoveryCaller)
         then:
         thrown(CasualCallerException)
     }
@@ -196,7 +195,7 @@ class CasualCallerImplTest extends Specification
 
         when:
         new CasualCallerImpl(lookup, provider, transactionLess, Mock(HttpClient),
-                Mock(ServiceRoutes), tpCallerFailover)
+                Mock(ServiceRoutes), tpCallerFailover, discoveryCaller)
 
         then:
         noExceptionThrown()
@@ -421,7 +420,7 @@ class CasualCallerImplTest extends Specification
        TransactionLess transactionLess = Mock(TransactionLess) {
           0 * tpcall(_)
        }
-       def caller = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, httpClient, ServiceRoutes.of(ConfigurationService.getInstance().getConfiguration()), Mock(TpCallerFailover))
+       def caller = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, httpClient, ServiceRoutes.of(ConfigurationService.getInstance().getConfiguration()), Mock(TpCallerFailover), discoveryCaller)
        when:
        caller.tpcall("foo", Mock(CasualBuffer), Flag.of(AtmiFlags.NOFLAG))
        then:
@@ -434,7 +433,7 @@ class CasualCallerImplTest extends Specification
       TransactionLess transactionLess = Mock(TransactionLess) {
          1 * tpcall(_)
       }
-      def caller = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, httpClient, ServiceRoutes.of(ConfigurationService.getInstance().getConfiguration()), Mock(TpCallerFailover))
+      def caller = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, httpClient, ServiceRoutes.of(ConfigurationService.getInstance().getConfiguration()), Mock(TpCallerFailover), discoveryCaller)
       when:
       caller.tpcall("foo", Mock(CasualBuffer), Flag.of(AtmiFlags.TPNOTRAN))
       then:
@@ -448,7 +447,7 @@ class CasualCallerImplTest extends Specification
       TransactionLess transactionLess = Mock(TransactionLess) {
          0 * tpacall(_)
       }
-      def caller = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, httpClient, Mock(ServiceRoutes), Mock(TpCallerFailover))
+      def caller = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, httpClient, Mock(ServiceRoutes), Mock(TpCallerFailover), discoveryCaller)
       when:
       caller.tpacall("foo", Mock(CasualBuffer), Flag.of(AtmiFlags.NOFLAG))
       then:
@@ -461,7 +460,7 @@ class CasualCallerImplTest extends Specification
       TransactionLess transactionLess = Mock(TransactionLess) {
          1 * tpacall(_)
       }
-      def caller = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, httpClient, ServiceRoutes.of(ConfigurationService.getInstance().getConfiguration()), Mock(TpCallerFailover))
+      def caller = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, httpClient, ServiceRoutes.of(ConfigurationService.getInstance().getConfiguration()), Mock(TpCallerFailover), discoveryCaller)
       when:
       caller.tpacall("foo", Mock(CasualBuffer), Flag.of(AtmiFlags.TPNOTRAN))
       then:
@@ -590,11 +589,43 @@ class CasualCallerImplTest extends Specification
         def tpCaller = Mock(TpCallerFailover){
             0 * tpcall(serviceName, buffer, flags, lookup)
         }
-       def caller = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, client, serviceRoutes, tpCaller)
+       def caller = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, client, serviceRoutes, tpCaller, discoveryCaller)
        when:
        ServiceReturn<CasualBuffer> response = caller.tpcall(serviceName, buffer, Flag.of(AtmiFlags.NOFLAG))
        then:
        response.getReplyBuffer() == replyBuffer
+    }
+
+    def 'discovery is being shutdown'()
+    {
+        given:
+        RuntimeInformation.setDomainIsBeingShutdown(true)
+
+        when:
+        def result = instance.discover(UUID.randomUUID(), List.of("test"), Collections.emptyList())
+
+        then:
+        result.serviceDetails.size() == 0
+        result.queueDetails.size() == 0
+        0 * discoveryCaller.discover(_, _, _)
+    }
+
+    def 'discovery'()
+    {
+        setup:
+        def discoveryCaller = Mock(DiscoveryCaller)
+                {
+                    discover(_, _, _) >> DiscoveryReturn.createBuilder().build()
+                }
+        def instance = new CasualCallerImpl(lookup, connectionFactoryProvider, transactionLess, httpClient,
+                Mock(ServiceRoutes), tpCallerFailover, discoveryCaller)
+
+        when:
+        def result = instance.discover(UUID.randomUUID(), Collections.emptyList(), Collections.emptyList())
+
+        then:
+        result.serviceDetails.size() == 0
+        result.queueDetails.size() == 0
     }
 
     ServiceReturn<CasualBuffer> createServiceReturn(CasualBuffer casualBuffer)

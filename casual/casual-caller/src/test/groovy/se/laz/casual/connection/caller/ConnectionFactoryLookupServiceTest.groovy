@@ -6,6 +6,7 @@
 
 package se.laz.casual.connection.caller
 
+
 import se.laz.casual.api.queue.QueueInfo
 import se.laz.casual.jca.CasualConnection
 import se.laz.casual.jca.CasualConnectionFactory

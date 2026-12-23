@@ -16,6 +16,7 @@ import se.laz.casual.api.buffer.CasualBuffer;
 import se.laz.casual.api.buffer.ServiceReturn;
 import se.laz.casual.api.buffer.type.ServiceBuffer;
 import se.laz.casual.api.conversation.TpConnectReturn;
+import se.laz.casual.api.discovery.DiscoveryReturn;
 import se.laz.casual.api.flags.AtmiFlags;
 import se.laz.casual.api.flags.ErrorState;
 import se.laz.casual.api.flags.Flag;
@@ -41,6 +42,7 @@ import java.util.concurrent.CompletableFuture;
 @TransactionAttribute(TransactionAttributeType.SUPPORTS)
 public class CasualCallerImpl implements CasualCaller
 {
+    private final DiscoveryCaller discoveryCaller;
     private final TpCaller tpCaller;
     private final ConnectionFactoryLookup lookup;
     private final TransactionLess transactionLess;
@@ -50,6 +52,7 @@ public class CasualCallerImpl implements CasualCaller
     // Needed due to: https://jakarta.ee/specifications/enterprise-beans/4.0/jakarta-enterprise-beans-spec-core-4.0.html#session-bean-class
     public CasualCallerImpl()
     {
+        discoveryCaller = null;
         tpCaller = null;
         lookup = null;
         transactionLess = null;
@@ -60,7 +63,7 @@ public class CasualCallerImpl implements CasualCaller
     @Inject
     public CasualCallerImpl(ConnectionFactoryLookup lookup, ConnectionFactoryEntryStore connectionFactoryProvider,
                             TransactionLess transactionLess,
-                            HttpClient httpClient, ServiceRoutes serviceRoutes, TpCaller tpCaller)
+                            HttpClient httpClient, ServiceRoutes serviceRoutes, TpCaller tpCaller, DiscoveryCaller discoveryCaller)
     {
         this.lookup = lookup;
         this.transactionLess = transactionLess;
@@ -71,6 +74,7 @@ public class CasualCallerImpl implements CasualCaller
         }
         this.serviceRoutes = serviceRoutes;
         this.tpCaller = tpCaller;
+        this.discoveryCaller = discoveryCaller;
     }
 
     @Override
@@ -199,9 +203,24 @@ public class CasualCallerImpl implements CasualCaller
         return flags.isSet(AtmiFlags.TPNOTRAN) ? transactionLess.tpconnect(() -> tpCaller.tpconnect(serviceName, data, flags, lookup)) : tpCaller.tpconnect(serviceName, data, flags, lookup);
     }
 
+    /**
+     * Perform discovery on specified service and queue names.
+     * @param corrid correlation id
+     * @param serviceNames list of service names
+     * @param queueNames list of queue names
+     * @return DiscoveryReturn all found services and queues
+     */
+    @Override
+    public DiscoveryReturn discover(UUID corrid, List<String> serviceNames, List<String> queueNames) {
+        if (RuntimeInformation.isDomainBeingShutdown())
+        {
+            return DiscoveryReturn.createBuilder().build();
+        }
+        return discoveryCaller.discover(corrid, serviceNames, queueNames);
+    }
+
     private static ServiceReturn<CasualBuffer> tpenoentReply()
     {
         return new ServiceReturn<>(ServiceBuffer.empty(), ServiceReturnState.TPFAIL, ErrorState.TPENOENT, 0L);
     }
-
 }

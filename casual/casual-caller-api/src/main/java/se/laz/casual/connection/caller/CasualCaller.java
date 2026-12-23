@@ -6,6 +6,7 @@
 package se.laz.casual.connection.caller;
 
 import se.laz.casual.api.CasualConversationApi;
+import se.laz.casual.api.CasualDiscoveryApi;
 import se.laz.casual.api.CasualQueueApi;
 import se.laz.casual.api.CasualServiceApi;
 
@@ -23,5 +24,5 @@ import se.laz.casual.api.CasualServiceApi;
  * We choose randomly between matching entries when selecting which one to issue the call to - if more than one is found
  *
  */
-public interface CasualCaller extends CasualServiceApi, CasualQueueApi, CasualConversationApi
+public interface CasualCaller extends CasualServiceApi, CasualQueueApi, CasualConversationApi, CasualDiscoveryApi
 {}
