@@ -6,14 +6,10 @@
 
 package se.laz.casual.connection.caller
 
-import se.laz.casual.api.discovery.DiscoveryReturn
-import se.laz.casual.api.queue.QueueDetails
+
 import se.laz.casual.api.queue.QueueInfo
-import se.laz.casual.api.service.ServiceDetails
 import se.laz.casual.jca.CasualConnection
 import se.laz.casual.jca.CasualConnectionFactory
-import se.laz.casual.network.ProtocolVersion
-import se.laz.casual.network.messages.domain.TransactionType
 import spock.lang.Shared
 import spock.lang.Specification
 
@@ -320,45 +316,5 @@ class ConnectionFactoryLookupServiceTest extends Specification
         result[1].getConnectionFactory() == conFac3
         result[2].getConnectionFactory() == conFac2
         result[3].getConnectionFactory() == conFac1
-    }
-
-    def "discover"()
-    {
-        setup:
-        def transactionLess = Mock(TransactionLess){
-            discover(_, _, _) >> tlDiscovery
-        }
-        def cache = Mock(Cache) {
-            repopulate(_, _) >> {}
-        }
-        def producerOneLocal = Mock(ConnectionFactoryProducer){
-            getConnectionFactory() >> {
-                Mock(CasualConnectionFactory)
-            }
-            getUniqueName() >> {
-                "connTest"
-            }
-        }
-        connnectionFactoryProvider.get() >> [ConnectionFactoryEntry.of(producerOneLocal)]
-        def instance = new ConnectionFactoryLookupService(connnectionFactoryProvider, cache, lookup, transactionLess)
-
-        when:
-        def discover = instance.discover(UUID.randomUUID(), List.of("testService"), List.of("testQueue"))
-
-        then:
-        discover.serviceDetails.size() == expectedServices
-        discover.queueDetails.size() == expectedQueues
-
-        where:
-        tlDiscovery || expectedServices || expectedQueues
-        Optional.empty() || 0 || 0
-        Optional.of(DiscoveryReturn.createBuilder()
-                .addServiceDetails(ServiceDetails.createBuilder()
-                        .withName("testService")
-                        .withTransactionType(TransactionType.ATOMIC)
-                        .withCategory('C')
-                        .build())
-                .addQueueDetails(QueueDetails.createBuilder().withName("testQueue")
-                        .withProtocolVersion(ProtocolVersion.VERSION_1_5).build()).build()) || 1 || 1
     }
 }

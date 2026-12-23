@@ -44,6 +44,4 @@ public interface ConnectionFactoryLookup extends ServiceCacheMutator
      * @return a List of 0-n CacheEntries
      */
     List<ConnectionFactoryEntry> get(String serviceName);
-
-    DiscoveryReturn discover(UUID corrid, List<String> serviceNames, List<String> queueNames);
 }
